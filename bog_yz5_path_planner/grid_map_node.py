@@ -9,6 +9,8 @@ class GridMapNode(Node):
     def __init__(self):
         super().__init__('grid_map_node')
 
+        self.declare_parameter('map_preset', 'maze')
+
         qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.map_pub_ = self.create_publisher(OccupancyGrid, 'map', qos)
         self.timer_ = self.create_timer(1.0, self.timer_callback)
@@ -16,10 +18,16 @@ class GridMapNode(Node):
         self.width_ = 20
         self.height_ = 20
         self.resolution_ = 0.5
-        self.grid_data_ = self.create_simple_map()
+
+        preset = str(self.get_parameter('map_preset').value)
+        if preset == 'simple':
+            self.grid_data_ = self._build_simple_map()
+        else:
+            preset = 'maze'
+            self.grid_data_ = self._build_maze_map()
 
         self.publish_map()
-        self.get_logger().info('grid_map_node elindult (20x20 racs).')
+        self.get_logger().info(f'grid_map_node elindult (20x20 racs, palya: {preset}).')
 
     def add_wall(self, grid, x0, y0, x1, y1):
         for y in range(y0, y1 + 1):
@@ -27,20 +35,32 @@ class GridMapNode(Node):
                 if 0 <= x < self.width_ and 0 <= y < self.height_:
                     grid[y * self.width_ + x] = 100
 
-    def create_simple_map(self):
-        grid = [0] * (self.width_ * self.height_)
-
-        # kulso falak
+    def _add_outer_walls(self, grid):
         self.add_wall(grid, 0, 0, self.width_ - 1, 0)
         self.add_wall(grid, 0, self.height_ - 1, self.width_ - 1, self.height_ - 1)
         self.add_wall(grid, 0, 0, 0, self.height_ - 1)
         self.add_wall(grid, self.width_ - 1, 0, self.width_ - 1, self.height_ - 1)
 
-        # belso akadalyok
+    def _build_simple_map(self):
+        grid = [0] * (self.width_ * self.height_)
+        self._add_outer_walls(grid)
+
         self.add_wall(grid, 6, 1, 6, 13)
         self.add_wall(grid, 13, 6, 13, 18)
         self.add_wall(grid, 9, 9, 10, 11)
+        return grid
 
+    def _build_maze_map(self):
+        grid = [0] * (self.width_ * self.height_)
+        self._add_outer_walls(grid)
+
+        # labirintus falak atjarokkal
+        self.add_wall(grid, 4, 1, 4, 14)
+        self.add_wall(grid, 8, 5, 8, 18)
+        self.add_wall(grid, 12, 1, 12, 14)
+        self.add_wall(grid, 16, 6, 16, 18)
+        self.add_wall(grid, 10, 8, 10, 10)
+        self.add_wall(grid, 14, 10, 14, 12)
         return grid
 
     def publish_map(self):

@@ -24,6 +24,7 @@ setup(
     entry_points={
         'console_scripts': [
             'grid_map_node = bog_yz5_path_planner.grid_map_node:main',
+            'astar_planner_node = bog_yz5_path_planner.astar_planner_node:main',
         ],
     },
 )
