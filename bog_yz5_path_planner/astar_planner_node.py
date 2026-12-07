@@ -1,3 +1,4 @@
+import math
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, DurabilityPolicy
@@ -16,6 +17,7 @@ class AStarPlannerNode(Node):
         self.declare_parameter('start_y', 2)
         self.declare_parameter('goal_x', 17)
         self.declare_parameter('goal_y', 17)
+        self.declare_parameter('allow_diagonal', True)
 
         qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.sub_map_ = self.create_subscription(OccupancyGrid, 'map', self.map_callback, qos)
@@ -55,7 +57,8 @@ class AStarPlannerNode(Node):
 
         width = self.map_msg_.info.width
         height = self.map_msg_.info.height
-        cells = astar_search(self.map_msg_.data, width, height, start, goal)
+        allow_diag = bool(self.get_parameter('allow_diagonal').value)
+        cells = astar_search(self.map_msg_.data, width, height, start, goal, allow_diag)
 
         self.planned_once_ = True
         if cells is None:
@@ -66,10 +69,19 @@ class AStarPlannerNode(Node):
         path_msg.header.stamp = self.get_clock().now().to_msg()
         path_msg.header.frame_id = self.map_msg_.header.frame_id
 
+        total_dist = 0.0
+        prev_wx = None
+        prev_wy = None
+
         for gx, gy in cells:
             pose = PoseStamped()
             pose.header = path_msg.header
             wx, wy = self.grid_to_world(gx, gy)
+            if prev_wx is not None:
+                total_dist += math.hypot(wx - prev_wx, wy - prev_wy)
+            prev_wx = wx
+            prev_wy = wy
+
             pose.pose.position.x = wx
             pose.pose.position.y = wy
             pose.pose.position.z = 0.0
@@ -78,7 +90,9 @@ class AStarPlannerNode(Node):
 
         self.last_path_msg_ = path_msg
         self.pub_path_.publish(path_msg)
-        self.get_logger().info(f'Utvonal megtervezve: {len(cells)} lepes ({start} -> {goal})')
+        self.get_logger().info(
+            f'Utvonal megtervezve: {len(cells)} lepes, {total_dist:.2f} m ({start} -> {goal})'
+        )
 
     def timer_callback(self):
         if self.last_path_msg_ is not None:

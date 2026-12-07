@@ -1,4 +1,5 @@
 import heapq
+import math
 
 
 def is_free(grid, width, height, x, y):
@@ -8,24 +9,40 @@ def is_free(grid, width, height, x, y):
     return 0 <= val < 50
 
 
-def heuristic(a, b):
-    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+def heuristic(a, b, allow_diagonal=True):
+    dx = abs(a[0] - b[0])
+    dy = abs(a[1] - b[1])
+    if allow_diagonal:
+        return math.hypot(dx, dy)
+    return dx + dy
 
 
-def astar_search(grid, width, height, start, goal):
+def astar_search(grid, width, height, start, goal, allow_diagonal=True):
     if not is_free(grid, width, height, start[0], start[1]):
         return None
     if not is_free(grid, width, height, goal[0], goal[1]):
         return None
 
-    # 4 iranyu lepesek
-    neighbors = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    neighbors = [
+        (1, 0, 1.0),
+        (-1, 0, 1.0),
+        (0, 1, 1.0),
+        (0, -1, 1.0),
+    ]
+    if allow_diagonal:
+        diag_cost = math.sqrt(2.0)
+        neighbors.extend([
+            (1, 1, diag_cost),
+            (1, -1, diag_cost),
+            (-1, 1, diag_cost),
+            (-1, -1, diag_cost),
+        ])
 
     open_heap = []
-    heapq.heappush(open_heap, (heuristic(start, goal), 0, start))
+    heapq.heappush(open_heap, (heuristic(start, goal, allow_diagonal), 0.0, start))
 
     came_from = {}
-    g_score = {start: 0}
+    g_score = {start: 0.0}
     closed = set()
 
     while open_heap:
@@ -44,7 +61,7 @@ def astar_search(grid, width, height, start, goal):
 
         closed.add(current)
 
-        for dx, dy in neighbors:
+        for dx, dy, step_cost in neighbors:
             nx = current[0] + dx
             ny = current[1] + dy
             nxt = (nx, ny)
@@ -52,11 +69,18 @@ def astar_search(grid, width, height, start, goal):
             if nxt in closed or not is_free(grid, width, height, nx, ny):
                 continue
 
-            tentative_g = current_g + 1
+            # sarokvagas elkerulese atlos lepesnel
+            if dx != 0 and dy != 0:
+                if not is_free(grid, width, height, current[0] + dx, current[1]):
+                    continue
+                if not is_free(grid, width, height, current[0], current[1] + dy):
+                    continue
+
+            tentative_g = current_g + step_cost
             if nxt not in g_score or tentative_g < g_score[nxt]:
                 came_from[nxt] = current
                 g_score[nxt] = tentative_g
-                f_score = tentative_g + heuristic(nxt, goal)
+                f_score = tentative_g + heuristic(nxt, goal, allow_diagonal)
                 heapq.heappush(open_heap, (f_score, tentative_g, nxt))
 
     return None
