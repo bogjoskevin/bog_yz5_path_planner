@@ -17,11 +17,11 @@ def heuristic(a, b, allow_diagonal=True):
     return dx + dy
 
 
-def astar_search(grid, width, height, start, goal, allow_diagonal=True):
+def astar_search(grid, width, height, start, goal, allow_diagonal=True, return_explored=False):
     if not is_free(grid, width, height, start[0], start[1]):
-        return None
+        return (None, []) if return_explored else None
     if not is_free(grid, width, height, goal[0], goal[1]):
-        return None
+        return (None, []) if return_explored else None
 
     neighbors = [
         (1, 0, 1.0),
@@ -44,12 +44,17 @@ def astar_search(grid, width, height, start, goal, allow_diagonal=True):
     came_from = {}
     g_score = {start: 0.0}
     closed = set()
+    explored = []
 
     while open_heap:
         _, current_g, current = heapq.heappop(open_heap)
 
         if current in closed:
             continue
+
+        closed.add(current)
+        explored.append(current)
+
         if current == goal:
             # utvonal visszafejtese
             path = [current]
@@ -57,9 +62,7 @@ def astar_search(grid, width, height, start, goal, allow_diagonal=True):
                 current = came_from[current]
                 path.append(current)
             path.reverse()
-            return path
-
-        closed.add(current)
+            return (path, explored) if return_explored else path
 
         for dx, dy, step_cost in neighbors:
             nx = current[0] + dx
@@ -83,4 +86,4 @@ def astar_search(grid, width, height, start, goal, allow_diagonal=True):
                 f_score = tentative_g + heuristic(nxt, goal, allow_diagonal)
                 heapq.heappush(open_heap, (f_score, tentative_g, nxt))
 
-    return None
+    return (None, explored) if return_explored else None
