@@ -9,6 +9,13 @@ def is_free(grid, width, height, x, y):
     return 0 <= val < 50
 
 
+def has_adjacent_wall(grid, width, height, x, y):
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        if not is_free(grid, width, height, x + dx, y + dy):
+            return True
+    return False
+
+
 def heuristic(a, b, allow_diagonal=True):
     dx = abs(a[0] - b[0])
     dy = abs(a[1] - b[1])
@@ -17,11 +24,13 @@ def heuristic(a, b, allow_diagonal=True):
     return dx + dy
 
 
-def astar_search(grid, width, height, start, goal, allow_diagonal=True):
+def astar_search(
+    grid, width, height, start, goal, allow_diagonal=True, return_explored=False, safety_weight=0.0
+):
     if not is_free(grid, width, height, start[0], start[1]):
-        return None
+        return (None, []) if return_explored else None
     if not is_free(grid, width, height, goal[0], goal[1]):
-        return None
+        return (None, []) if return_explored else None
 
     neighbors = [
         (1, 0, 1.0),
@@ -44,12 +53,17 @@ def astar_search(grid, width, height, start, goal, allow_diagonal=True):
     came_from = {}
     g_score = {start: 0.0}
     closed = set()
+    explored = []
 
     while open_heap:
         _, current_g, current = heapq.heappop(open_heap)
 
         if current in closed:
             continue
+
+        closed.add(current)
+        explored.append(current)
+
         if current == goal:
             # utvonal visszafejtese
             path = [current]
@@ -57,9 +71,7 @@ def astar_search(grid, width, height, start, goal, allow_diagonal=True):
                 current = came_from[current]
                 path.append(current)
             path.reverse()
-            return path
-
-        closed.add(current)
+            return (path, explored) if return_explored else path
 
         for dx, dy, step_cost in neighbors:
             nx = current[0] + dx
@@ -76,11 +88,16 @@ def astar_search(grid, width, height, start, goal, allow_diagonal=True):
                 if not is_free(grid, width, height, current[0], current[1] + dy):
                     continue
 
-            tentative_g = current_g + step_cost
+            extra_cost = 0.0
+            if safety_weight > 0.0 and nxt != goal and has_adjacent_wall(grid, width, height, nx, ny):
+                # fal melletti cellak enyhe buntetese
+                extra_cost = safety_weight
+
+            tentative_g = current_g + step_cost + extra_cost
             if nxt not in g_score or tentative_g < g_score[nxt]:
                 came_from[nxt] = current
                 g_score[nxt] = tentative_g
                 f_score = tentative_g + heuristic(nxt, goal, allow_diagonal)
                 heapq.heappush(open_heap, (f_score, tentative_g, nxt))
 
-    return None
+    return (None, explored) if return_explored else None
