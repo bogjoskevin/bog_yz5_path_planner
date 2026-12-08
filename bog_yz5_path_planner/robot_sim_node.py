@@ -52,6 +52,7 @@ class RobotSimNode(Node):
         if not self.reached_:
             tx, ty = self.waypoints_[1]
             self.yaw_ = math.atan2(ty - self.y_, tx - self.x_)
+        self.get_logger().info(f'Uj utvonal kovetesenek inditasa ({len(self.waypoints_)} pont).')
 
     def timer_callback(self):
         if self.waypoints_ and not self.reached_ and self.target_idx_ < len(self.waypoints_):

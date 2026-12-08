@@ -19,6 +19,7 @@ class AStarPlannerNode(Node):
         self.declare_parameter('goal_x', 17)
         self.declare_parameter('goal_y', 17)
         self.declare_parameter('allow_diagonal', True)
+        self.declare_parameter('safety_weight', 0.4)
 
         self.start_cell_ = (
             int(self.get_parameter('start_x').value),
@@ -180,8 +181,16 @@ class AStarPlannerNode(Node):
         width = self.map_msg_.info.width
         height = self.map_msg_.info.height
         allow_diag = bool(self.get_parameter('allow_diagonal').value)
+        safety_w = float(self.get_parameter('safety_weight').value)
         cells, explored = astar_search(
-            self.map_msg_.data, width, height, start, goal, allow_diag, return_explored=True
+            self.map_msg_.data,
+            width,
+            height,
+            start,
+            goal,
+            allow_diag,
+            return_explored=True,
+            safety_weight=safety_w,
         )
 
         self.planned_once_ = True

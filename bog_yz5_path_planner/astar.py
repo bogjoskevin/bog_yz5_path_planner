@@ -9,6 +9,13 @@ def is_free(grid, width, height, x, y):
     return 0 <= val < 50
 
 
+def has_adjacent_wall(grid, width, height, x, y):
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        if not is_free(grid, width, height, x + dx, y + dy):
+            return True
+    return False
+
+
 def heuristic(a, b, allow_diagonal=True):
     dx = abs(a[0] - b[0])
     dy = abs(a[1] - b[1])
@@ -17,7 +24,9 @@ def heuristic(a, b, allow_diagonal=True):
     return dx + dy
 
 
-def astar_search(grid, width, height, start, goal, allow_diagonal=True, return_explored=False):
+def astar_search(
+    grid, width, height, start, goal, allow_diagonal=True, return_explored=False, safety_weight=0.0
+):
     if not is_free(grid, width, height, start[0], start[1]):
         return (None, []) if return_explored else None
     if not is_free(grid, width, height, goal[0], goal[1]):
@@ -79,7 +88,12 @@ def astar_search(grid, width, height, start, goal, allow_diagonal=True, return_e
                 if not is_free(grid, width, height, current[0], current[1] + dy):
                     continue
 
-            tentative_g = current_g + step_cost
+            extra_cost = 0.0
+            if safety_weight > 0.0 and nxt != goal and has_adjacent_wall(grid, width, height, nx, ny):
+                # fal melletti cellak enyhe buntetese
+                extra_cost = safety_weight
+
+            tentative_g = current_g + step_cost + extra_cost
             if nxt not in g_score or tentative_g < g_score[nxt]:
                 came_from[nxt] = current
                 g_score[nxt] = tentative_g
