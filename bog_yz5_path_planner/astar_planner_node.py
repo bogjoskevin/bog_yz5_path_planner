@@ -3,9 +3,9 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, DurabilityPolicy
 from nav_msgs.msg import OccupancyGrid, Path
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 
-from bog_yz5_path_planner.astar import astar_search
+from bog_yz5_path_planner.astar import astar_search, is_free
 
 
 class AStarPlannerNode(Node):
@@ -19,8 +19,24 @@ class AStarPlannerNode(Node):
         self.declare_parameter('goal_y', 17)
         self.declare_parameter('allow_diagonal', True)
 
+        self.start_cell_ = (
+            int(self.get_parameter('start_x').value),
+            int(self.get_parameter('start_y').value),
+        )
+        self.goal_cell_ = (
+            int(self.get_parameter('goal_x').value),
+            int(self.get_parameter('goal_y').value),
+        )
+
         qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.sub_map_ = self.create_subscription(OccupancyGrid, 'map', self.map_callback, qos)
+        self.sub_start_ = self.create_subscription(
+            PoseWithCovarianceStamped, 'initialpose', self.initialpose_callback, 10
+        )
+        self.sub_goal_ = self.create_subscription(
+            PoseStamped, 'goal_pose', self.goal_callback, 10
+        )
+
         self.pub_path_ = self.create_publisher(Path, 'planned_path', qos)
         self.timer_ = self.create_timer(1.0, self.timer_callback)
 
@@ -36,6 +52,41 @@ class AStarPlannerNode(Node):
         self.map_msg_ = msg
         self.plan_path()
 
+    def initialpose_callback(self, msg):
+        if self.map_msg_ is None:
+            return
+        cell = self.world_to_grid(msg.pose.pose.position.x, msg.pose.pose.position.y)
+        if not self._is_valid_cell(cell):
+            self.get_logger().warn(f'Ervenytelen start pozicio (akadaly vagy palyan kivul): {cell}')
+            return
+        self.start_cell_ = cell
+        self.get_logger().info(f'Uj start pont kijelolve: {self.start_cell_}')
+        self.plan_path()
+
+    def goal_callback(self, msg):
+        if self.map_msg_ is None:
+            return
+        cell = self.world_to_grid(msg.pose.position.x, msg.pose.position.y)
+        if not self._is_valid_cell(cell):
+            self.get_logger().warn(f'Ervenytelen cel pozicio (akadaly vagy palyan kivul): {cell}')
+            return
+        self.goal_cell_ = cell
+        self.get_logger().info(f'Uj cel pont kijelolve: {self.goal_cell_}')
+        self.plan_path()
+
+    def _is_valid_cell(self, cell):
+        w = self.map_msg_.info.width
+        h = self.map_msg_.info.height
+        return is_free(self.map_msg_.data, w, h, cell[0], cell[1])
+
+    def world_to_grid(self, wx, wy):
+        res = self.map_msg_.info.resolution
+        ox = self.map_msg_.info.origin.position.x
+        oy = self.map_msg_.info.origin.position.y
+        gx = int(math.floor((wx - ox) / res))
+        gy = int(math.floor((wy - oy) / res))
+        return gx, gy
+
     def grid_to_world(self, gx, gy):
         res = self.map_msg_.info.resolution
         ox = self.map_msg_.info.origin.position.x
@@ -46,14 +97,8 @@ class AStarPlannerNode(Node):
         if self.map_msg_ is None:
             return
 
-        start = (
-            int(self.get_parameter('start_x').value),
-            int(self.get_parameter('start_y').value),
-        )
-        goal = (
-            int(self.get_parameter('goal_x').value),
-            int(self.get_parameter('goal_y').value),
-        )
+        start = self.start_cell_
+        goal = self.goal_cell_
 
         width = self.map_msg_.info.width
         height = self.map_msg_.info.height
