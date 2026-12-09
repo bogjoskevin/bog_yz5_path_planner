@@ -22,6 +22,8 @@ class GridMapNode(Node):
         preset = str(self.get_parameter('map_preset').value)
         if preset == 'simple':
             self.grid_data_ = self._build_simple_map()
+        elif preset == 'slalom':
+            self.grid_data_ = self._build_slalom_map()
         else:
             preset = 'maze'
             self.grid_data_ = self._build_maze_map()
@@ -61,6 +63,17 @@ class GridMapNode(Node):
         self.add_wall(grid, 16, 6, 16, 18)
         self.add_wall(grid, 10, 8, 10, 10)
         self.add_wall(grid, 14, 10, 14, 12)
+        return grid
+
+    def _build_slalom_map(self):
+        grid = [0] * (self.width_ * self.height_)
+        self._add_outer_walls(grid)
+
+        # szlalom akadaly blokkok
+        self.add_wall(grid, 5, 2, 6, 7)
+        self.add_wall(grid, 9, 12, 10, 17)
+        self.add_wall(grid, 13, 2, 14, 8)
+        self.add_wall(grid, 7, 7, 8, 9)
         return grid
 
     def publish_map(self):
